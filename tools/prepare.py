@@ -16,7 +16,7 @@ TOKEN = os.environ['ZC_BUILD_TOKEN']
 BUILD = os.environ.get('ZC_BUILD_ID', '0')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, 'app', 'src', 'main', 'res')
-H = {'X-Build-Token': TOKEN}
+H = {'X-Build-Token': TOKEN, 'User-Agent': 'Mozilla/5.0 (ZoCashBuilder; GitHub Actions)', 'Accept': 'application/json, */*'}
 API = SERVER + '/api/app/build.php'
 
 
@@ -29,7 +29,8 @@ def status(st, msg=''):
 
 def download(url, dest):
     r = requests.get(url, headers=H, timeout=60)
-    r.raise_for_status()
+    if r.status_code != 200:
+        raise SystemExit('Pa ka telechaje imaj %s (HTTP %d)' % (url, r.status_code))
     with open(dest, 'wb') as f:
         f.write(r.content)
     return dest
@@ -38,8 +39,12 @@ def download(url, dest):
 def main():
     status('running', 'Preparasyon resous yo')
     r = requests.get(API, headers=H, params={'action': 'config', 'build': BUILD}, timeout=60)
-    r.raise_for_status()
-    data = r.json()
+    if r.status_code != 200:
+        raise SystemExit('Sèvè a reponn HTTP %d pou %s: %s' % (r.status_code, API, r.text[:300]))
+    try:
+        data = r.json()
+    except ValueError:
+        raise SystemExit('Sèvè a pa voye JSON (pare-feu/ModSecurity ka bloke GitHub): ' + r.text[:300])
     if not data.get('success'):
         raise SystemExit('Konfigirasyon refize: ' + str(data))
     c = data['config']
@@ -91,6 +96,8 @@ def main():
             up = requests.post(API, headers=H, data={'action': 'keystore', 'build': BUILD, 'alias': alias, 'store_pass': sp_, 'key_pass': kp,
                                                       'b64': base64.b64encode(f.read()).decode()}, timeout=60)
         print('keystore saved on server:', up.status_code)
+        if up.status_code != 200:
+            raise SystemExit('Sèvè a pa sove kle siyati a (HTTP %d): %s' % (up.status_code, up.text[:200]))
 
     env = os.environ.get('GITHUB_ENV')
     lines = ['KS_PATH=' + ks_path, 'KS_PASS=' + sp_, 'KEY_ALIAS=' + alias, 'KEY_PASS=' + kp]
@@ -105,7 +112,8 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except SystemExit:
+    except SystemExit as e:
+        status('failed', 'Preparasyon echwe: %s' % e)
         raise
     except Exception as e:
         status('failed', 'Preparasyon echwe: %s' % e)

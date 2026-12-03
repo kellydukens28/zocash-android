@@ -14,6 +14,9 @@ on:
         required: false
         default: ""
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,34 +30,36 @@ jobs:
       - name: Kache token an nan jounal yo
         run: echo "::add-mask::$ZC_BUILD_TOKEN"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - uses: android-actions/setup-android@v3
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
       - name: Prepare resous ak kle siyati
         run: |
           python -m pip install --quiet requests pillow
-          cd tools && python prepare.py
+          cd tools && python prepare.py 2>&1 | tee ../prep.log
 
       - name: Konpile APK siyen
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
 
       - name: Voye APK la sou sèvè a
-        run: python tools/upload.py
+        run: python tools/upload.py 2>&1 | tee upload.log
 
-      - name: Make build la echwe
+      - name: Rapò erè a (admin + Annotations)
         if: failure()
-        run: python tools/upload.py fail
+        run: |
+          python -m pip install --quiet requests || true
+          python tools/upload.py fail

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZoCash</string>
+    <string name="base_url">https://zocash.net</string>
+    <string name="start_path">/frontend/dashboard.php</string>
+    <string name="splash_text">Rapid, fleksib, an sekirite</string>
+    <string name="channel_name">Notifikasyon ZoCash</string>
+    <string name="realtime_text">Notifikasyon an tan reyèl aktif</string>
+    <string name="offline_text">Pa gen koneksyon entènèt. Tcheke koneksyon ou epi eseye ankò.</string>
+    <string name="retry">Eseye ankò</string>
+    <color name="splash_bg">#073B35</color>
+    <color name="splash_text">#FFFFFF</color>
+    <color name="brand">#073B35</color>
+    <color name="notif_color">#12A37F</color>
+    <integer name="splash_ms">1500</integer>
+</resources>

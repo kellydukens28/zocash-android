@@ -28,38 +28,62 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Kache token an nan jounal yo
-        run: echo "::add-mask::$ZC_BUILD_TOKEN"
+        id: mask
+        run: |
+          if [ -n "$ZC_BUILD_TOKEN" ]; then echo "::add-mask::$ZC_BUILD_TOKEN"; fi
 
-      - uses: actions/checkout@v5
+      - name: Telechaje kòd la
+        id: checkout
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v5
+      - name: Enstale Java 17
+        id: java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: actions/setup-python@v6
+      - name: Enstale Python
+        id: python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - uses: android-actions/setup-android@v3
+      - name: Tcheke Android SDK
+        id: sdkcheck
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK" ] && [ -d "$SDK" ]; then echo "has=1" >> "$GITHUB_OUTPUT"; echo "SDK: $SDK"; else echo "has=0" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Enstale Android SDK (si l manke)
+        id: sdk
+        if: steps.sdkcheck.outputs.has != '1'
+        uses: android-actions/setup-android@v3
+
+      - name: Enstale Gradle 8.7
+        id: gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
       - name: Prepare resous ak kle siyati
+        id: prepare
         run: |
-          python -m pip install --quiet requests pillow
+          python -m pip install --quiet requests pillow 2>&1 | tee pip.log
           cd tools && python prepare.py 2>&1 | tee ../prep.log
 
       - name: Konpile APK siyen
+        id: build
         run: gradle :app:assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
 
       - name: Voye APK la sou sèvè a
+        id: upload
         run: python tools/upload.py 2>&1 | tee upload.log
 
       - name: Rapò erè a (admin + Annotations)
         if: failure()
+        env:
+          ZC_STEPS: ${{ toJSON(steps) }}
         run: |
-          python -m pip install --quiet requests || true
-          python tools/upload.py fail
+          python -m pip install --quiet requests || pip install --quiet requests || true
+          python tools/upload.py fail || python3 tools/upload.py fail

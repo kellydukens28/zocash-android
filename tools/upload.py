@@ -27,7 +27,20 @@ def summary():
             keep = [x.strip() for x in lines[-6:] if x.strip()]
         if keep:
             out.append('[%s] ' % name + ' | '.join(dict.fromkeys(keep))[:900])
-    return '\n'.join(out) or 'Build la echwe anvan prepare/gradle (gade jounal GitHub la).'
+    names = {'mask': 'Kache token', 'checkout': 'Telechaje kòd la', 'java': 'Enstale Java 17', 'python': 'Enstale Python',
+             'sdkcheck': 'Tcheke Android SDK', 'sdk': 'Enstale Android SDK', 'gradle': 'Enstale Gradle 8.7',
+             'prepare': 'Prepare resous (koneksyon ak sèvè a)', 'build': 'Konpile APK', 'upload': 'Voye APK sou sèvè a'}
+    try:
+        import json
+        steps = json.loads(os.environ.get('ZC_STEPS', '{}') or '{}')
+        bad = [k for k, v in steps.items() if (v or {}).get('outcome') == 'failure']
+        if bad:
+            out.insert(0, 'Etap ki echwe: ' + ', '.join(names.get(k, k) for k in bad))
+    except Exception:
+        pass
+    if os.path.exists('pip.log') and not os.path.exists('prep.log'):
+        out.append('[pip] ' + open('pip.log', errors='replace').read()[-600:])
+    return '\n'.join(out) or 'Build la echwe nan yon etap enstalasyon GitHub (pa nan kòd ZoCash la).'
 
 
 if len(sys.argv) > 1 and sys.argv[1] == 'fail':

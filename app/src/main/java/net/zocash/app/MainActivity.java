@@ -4,7 +4,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,6 +16,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import java.util.Locale;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,7 +30,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -39,7 +43,10 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private View splash;
-    private View offline;
+    private WebView offline;
+    private long pausedAt = 0L;
+    private boolean ignoreNextResume = false;
+    private ConnectivityManager.NetworkCallback netCb;
     private ProgressBar bar;
     private ValueCallback<Uri[]> fileCb;
     private boolean splashDone = false;
@@ -72,7 +79,13 @@ public class MainActivity extends Activity {
         setupWeb();
         String start = Api.base(this) + getString(R.string.start_path);
         String open = getIntent() != null ? getIntent().getStringExtra("open_url") : null;
-        if (state != null) web.restoreState(state); else web.loadUrl(resolve(open, start));
+        if (state != null) web.restoreState(state);
+        else {
+            String first = resolve(open, start);
+            // Lè app la louvri, kliyan ki gen aparèy konfyans lan wè paj "Bonjou, antre PIN ou" dirèkteman.
+            web.loadUrl(needsLock() ? unlockUrl(first) : first);
+        }
+        watchNetwork();
 
         // Splash la disparèt apre tan minimòm lan, menm si paj la poko fin chaje (maksimòm 6 s).
         ui.postDelayed(new Runnable() { @Override public void run() { hideSplash(); } }, 6000);
@@ -113,30 +126,88 @@ public class MainActivity extends Activity {
         return l;
     }
 
-    private View buildOffline() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setGravity(Gravity.CENTER);
-        l.setPadding(dp(32), dp(32), dp(32), dp(32));
-        l.setBackgroundColor(Color.parseColor("#F3F6F5"));
-        TextView t = new TextView(this);
-        t.setText(R.string.offline_text);
-        t.setTextColor(Color.parseColor("#0F1F1C"));
-        t.setTextSize(16);
-        t.setGravity(Gravity.CENTER);
-        l.addView(t, new LinearLayout.LayoutParams(-1, -2));
-        Button b = new Button(this);
-        b.setText(R.string.retry);
-        b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(getColor(R.color.brand));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(48));
-        lp.topMargin = dp(20);
-        l.addView(b, lp);
-        b.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { offline.setVisibility(View.GONE); web.reload(); }
+    /** Paj san koneksyon: HTML lokal (app/src/main/assets/offline.html) ak animasyon, nan lang itilizatè a. */
+    private WebView buildOffline() {
+        WebView w = new WebView(this);
+        w.setBackgroundColor(Color.parseColor("#F3F6F5"));
+        w.getSettings().setJavaScriptEnabled(true);
+        w.addJavascriptInterface(new OfflineBridge(), "ZoOffline");
+        w.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
         });
-        return l;
+        return w;
+    }
+
+    private String userLang() {
+        String l = Prefs.lang(this);
+        if (!l.isEmpty()) return l;
+        String d = Locale.getDefault().getLanguage();
+        return d.equals("fr") ? "fr" : d.equals("en") ? "en" : "ht";
+    }
+
+    private String hex(int color) { return String.format("%%23%06X", 0xFFFFFF & color); }
+
+    private void showOffline() {
+        if (offline.getVisibility() == View.VISIBLE) return;
+        offline.loadUrl("file:///android_asset/offline.html?lang=" + userLang() + "&brand=" + hex(getColor(R.color.brand))
+                + "&accent=" + hex(getColor(R.color.notif_color)) + "&name=" + Uri.encode(getString(R.string.app_name)));
+        offline.setAlpha(0f);
+        offline.setVisibility(View.VISIBLE);
+        offline.animate().alpha(1f).setDuration(250).start();
+        hideSplash();
+    }
+
+    private void retryOnline() {
+        if (offline.getVisibility() != View.VISIBLE) return;
+        offline.animate().cancel();
+        offline.setVisibility(View.GONE);
+        String u = web.getUrl();
+        if (u == null || u.startsWith("about:") || u.startsWith("data:")) web.loadUrl(Api.base(this) + getString(R.string.start_path));
+        else web.reload();
+    }
+
+    /** Lè entènèt la tounen, nou rechaje paj la otomatikman. */
+    private void watchNetwork() {
+        if (Build.VERSION.SDK_INT < 24) return;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    ui.postDelayed(new Runnable() { @Override public void run() {
+                        if (offline.getVisibility() == View.VISIBLE) offline.evaluateJavascript("window.zoBack&&zoBack()", null);
+                    } }, 600);
+                }
+            };
+            cm.registerDefaultNetworkCallback(netCb);
+        } catch (Exception ignored) { }
+    }
+
+    /* ---------- Verifikasyon PIN (aparèy konfyans) ---------- */
+    private boolean needsLock() { return Prefs.lockSeconds(this) >= 0 && !Prefs.token(this).isEmpty(); }
+
+    private String unlockUrl(String next) {
+        String path = "/frontend/dashboard.php";
+        try {
+            Uri n = Uri.parse(next);
+            if (n.getPath() != null && n.getPath().contains("/frontend/")) path = n.getEncodedPath() + (n.getEncodedQuery() != null ? "?" + n.getEncodedQuery() : "");
+        } catch (Exception ignored) { }
+        return Api.base(this) + "/frontend/unlock.php?lock=1&next=" + Uri.encode(path);
+    }
+
+    private boolean isOwnPage(String url) {
+        if (url == null) return false;
+        Uri u = Uri.parse(url), b = Uri.parse(Api.base(this));
+        return u.getHost() != null && u.getHost().equalsIgnoreCase(b.getHost());
+    }
+
+    private void maybeLock() {
+        if (!needsLock() || pausedAt == 0L) return;
+        long away = (SystemClock.elapsedRealtime() - pausedAt) / 1000L;
+        if (away < Math.max(5, Prefs.lockSeconds(this))) return;
+        String cur = web.getUrl();
+        if (!isOwnPage(cur)) return;
+        if (cur.matches(".*/frontend/(unlock|login|register|forgot-pin|terms|privacy)\\.php.*")) return;
+        web.loadUrl(unlockUrl(cur));
     }
 
     private void hideSplash() {
@@ -192,10 +263,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) {
-                    offline.setVisibility(View.VISIBLE);
-                    hideSplash();
-                }
+                if (req.isForMainFrame()) showOffline();
             }
         });
 
@@ -211,6 +279,7 @@ public class MainActivity extends Activity {
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 i.setType("image/*");
                 try {
+                    ignoreNextResume = true;
                     startActivityForResult(Intent.createChooser(i, null), REQ_FILE);
                 } catch (ActivityNotFoundException e) {
                     fileCb = null;
@@ -266,15 +335,26 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (ignoreNextResume) ignoreNextResume = false; else maybeLock();
+        pausedAt = 0L;
         // Lè app la louvri, nou tcheke notifikasyon yo tousuit.
         new Thread(new Runnable() { @Override public void run() { Api.poll(getApplicationContext()); } }).start();
     }
 
     @Override
     protected void onPause() {
+        pausedAt = SystemClock.elapsedRealtime();
         web.onPause();
         CookieManager.getInstance().flush();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (netCb != null && Build.VERSION.SDK_INT >= 24) ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb);
+        } catch (Exception ignored) { }
+        super.onDestroy();
     }
 
     @Override
@@ -290,8 +370,15 @@ public class MainActivity extends Activity {
 
     private void askNotifPermission() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ignoreNextResume = true;
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
         }
+    }
+
+    /** Bouton "Eseye ankò" paj san koneksyon an. */
+    private class OfflineBridge {
+        @JavascriptInterface
+        public void retry() { ui.post(new Runnable() { @Override public void run() { retryOnline(); } }); }
     }
 
     /** Fonksyon sit la ka rele: window.ZoCashApp.setToken(...) */
@@ -320,6 +407,12 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void setLang(String l) { Prefs.setLang(MainActivity.this, l); }
+
+        @JavascriptInterface
+        public void setLock(int seconds) { Prefs.setLockSeconds(MainActivity.this, seconds); }
 
         @JavascriptInterface
         public String hasToken() { return Prefs.token(MainActivity.this).isEmpty() ? "0" : "1"; }

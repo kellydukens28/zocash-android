@@ -55,6 +55,8 @@ final class Api {
         if (j == null || !j.optBoolean("success")) return 0;
         Prefs.setRealtime(c, j.optBoolean("realtime", false));
         Prefs.setInterval(c, j.optInt("interval", 30));
+        if (j.has("lang")) Prefs.setLang(c, j.optString("lang"));
+        if (j.has("lock")) Prefs.setLockSeconds(c, j.optInt("lock", 120));
         JSONArray items = j.optJSONArray("items");
         boolean primed = Prefs.primed(c);
         int shown = 0;
@@ -71,6 +73,12 @@ final class Api {
                     shown++;
                 }
             }
+        }
+        // Kliyan an te absan epi gen anpil notifikasyon: 3 dènye yo + yon sèl rezime.
+        int more = j.optInt("more", 0);
+        if (primed && more > 0) {
+            Notifier.show(c, Notifier.SUMMARY_ID, j.optString("more_title"), j.optString("more_text"), j.optString("more_url"));
+            shown++;
         }
         long serverLast = j.optLong("last_id", 0);
         if (serverLast > last) last = serverLast;

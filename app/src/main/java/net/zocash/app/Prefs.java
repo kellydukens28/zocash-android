@@ -21,5 +21,11 @@ final class Prefs {
     static void setRealtime(Context c, boolean on) { sp(c).edit().putBoolean("realtime", on).apply(); }
     static int interval(Context c) { return sp(c).getInt("interval", 30); }
     static void setInterval(Context c, int s) { sp(c).edit().putInt("interval", Math.max(15, Math.min(300, s))).apply(); }
+    /** Lang itilizatè a (ht/fr/en) pou paj san koneksyon an. */
+    static String lang(Context c) { return sp(c).getString("lang", ""); }
+    static void setLang(Context c, String l) { if (l != null && l.matches("ht|fr|en")) sp(c).edit().putString("lang", l).apply(); }
+    /** Konbyen segonn an aryè plan anvan app la mande PIN ankò (-1 = pa janm). */
+    static int lockSeconds(Context c) { return sp(c).getInt("lock", 120); }
+    static void setLockSeconds(Context c, int s) { sp(c).edit().putInt("lock", Math.max(-1, s)).apply(); }
     private Prefs() {}
 }

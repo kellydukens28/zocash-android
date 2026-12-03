@@ -12,6 +12,7 @@ import android.os.Build;
 final class Notifier {
     static final String CH_MAIN = "zocash_main";
     static final String CH_SERVICE = "zocash_service";
+    static final int SUMMARY_ID = 770001;
 
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;

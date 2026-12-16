@@ -59,6 +59,8 @@ def main():
         key = 'splash_text_color' if k == 'splash_text' else k
         xml.append('    <color name="%s">%s</color>' % (k, c.get(key, '#073B35')))
     xml.append('    <integer name="splash_ms">%d</integer>' % int(c.get('splash_ms', 1500)))
+    xml.append('    <integer name="splash_lift">%d</integer>' % max(0, min(40, int(c.get('splash_lift', 12)))))
+    xml.append('    <integer name="splash_logo_dp">%d</integer>' % max(64, min(240, int(c.get('splash_logo_dp', 120)))))
     xml.append('</resources>')
     with open(os.path.join(RES, 'values', 'config.xml'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(xml) + '\n')

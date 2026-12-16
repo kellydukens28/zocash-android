@@ -13,4 +13,6 @@
     <color name="brand">#073B35</color>
     <color name="notif_color">#12A37F</color>
     <integer name="splash_ms">1500</integer>
+    <integer name="splash_lift">12</integer>
+    <integer name="splash_logo_dp">120</integer>
 </resources>

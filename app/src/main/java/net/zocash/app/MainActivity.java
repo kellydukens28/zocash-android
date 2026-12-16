@@ -99,10 +99,14 @@ public class MainActivity extends Activity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER);
         l.setBackgroundColor(getColor(R.color.splash_bg));
+        // Pozisyon logo a (admin > App Android > Aparans): % pi wo pase mitan ekran an, ak gwosè logo a an dp
+        int lift = Math.max(0, Math.min(40, getResources().getInteger(R.integer.splash_lift)));
+        int size = Math.max(64, Math.min(240, getResources().getInteger(R.integer.splash_logo_dp)));
+        l.setPadding(0, 0, 0, getResources().getDisplayMetrics().heightPixels * lift * 2 / 100);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.splash_logo);
         logo.setAdjustViewBounds(true);
-        l.addView(logo, new LinearLayout.LayoutParams(dp(120), dp(120)));
+        l.addView(logo, new LinearLayout.LayoutParams(dp(size), dp(size)));
         TextView name = new TextView(this);
         name.setText(R.string.app_name);
         name.setTextColor(getColor(R.color.splash_text));
@@ -422,5 +426,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestNotifications() { ui.post(new Runnable() { @Override public void run() { askNotifPermission(); } }); }
+
+        /** Louvri yon lyen deyò app la (navigatè telefòn nan), egz. verifikasyon idantite kat la ki bezwen kamera. */
+        @JavascriptInterface
+        public void openExternal(final String url) {
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    Uri u = Uri.parse(url);
+                    String sc = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+                    if (!sc.equals("https")) return;
+                    Intent i = new Intent(Intent.ACTION_VIEW, u);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            } });
+        }
     }
 }

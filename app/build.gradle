@@ -28,7 +28,12 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
+            // R8: kòd la optimize epi obfiske; fichye mapping.txt la jenere pou Play Console (deobfiskasyon kraze yo).
+            // Admin ka dezaktive l (App Android > Jenere APK) si yon pwoblèm parèt.
+            def shrink = info.getProperty('minify', 'true') == 'true'
+            minifyEnabled shrink
+            shrinkResources shrink
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv('KS_PATH')) signingConfig signingConfigs.release
         }
     }

@@ -66,7 +66,7 @@ def main():
         f.write('\n'.join(xml) + '\n')
 
     with open(os.path.join(ROOT, 'app', 'build-info.properties'), 'w') as f:
-        f.write('applicationId=%s\nversionCode=%d\nversionName=%s\n' % (c['package_id'], int(c['version_code']), c['version_name']))
+        f.write('applicationId=%s\nversionCode=%d\nversionName=%s\nminify=%s\n' % (c['package_id'], int(c['version_code']), c['version_name'], 'false' if str(c.get('minify', '1')) in ('0', 'false') else 'true'))
 
     # Imaj yo
     tmp = os.path.join(ROOT, 'build-assets')

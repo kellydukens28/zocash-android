@@ -29,7 +29,7 @@ def summary():
             out.append('[%s] ' % name + ' | '.join(dict.fromkeys(keep))[:900])
     names = {'mask': 'Kache token', 'checkout': 'Telechaje kòd la', 'java': 'Enstale Java 17', 'python': 'Enstale Python',
              'sdkcheck': 'Tcheke Android SDK', 'sdk': 'Enstale Android SDK', 'gradle': 'Enstale Gradle 8.7',
-             'prepare': 'Prepare resous (koneksyon ak sèvè a)', 'build': 'Konpile APK', 'upload': 'Voye APK sou sèvè a'}
+             'prepare': 'Prepare resous (koneksyon ak sèvè a)', 'build': 'Konpile APK ak AAB', 'upload': 'Voye APK sou sèvè a'}
     try:
         import json
         steps = json.loads(os.environ.get('ZC_STEPS', '{}') or '{}')
@@ -52,6 +52,28 @@ if len(sys.argv) > 1 and sys.argv[1] == 'fail':
     except Exception as e:
         print('status error', e)
     sys.exit(0)
+
+def send_extra(kind, path, mime):
+    """Voye AAB la oswa mapping.txt la anvan APK la (APK la fèmen build la)."""
+    if not path or not os.path.exists(path):
+        print('%s: pa jwenn fichye a' % kind)
+        return
+    for attempt in range(3):
+        try:
+            with open(path, 'rb') as f:
+                r = requests.post(API, headers=H, data={'action': 'artifact', 'kind': kind, 'build': BUILD},
+                                  files={'file': (os.path.basename(path), f, mime)}, timeout=300)
+            print(kind, r.status_code, r.text[:200])
+            if r.status_code == 200:
+                return
+        except Exception as e:
+            print(kind, 'erè', e)
+    print('::warning title=ZoCash build::%s pa t ka voye sou sèvè a' % kind)
+
+
+aabs = glob.glob('app/build/outputs/bundle/release/*.aab')
+send_extra('aab', aabs[0] if aabs else None, 'application/octet-stream')
+send_extra('mapping', 'app/build/outputs/mapping/release/mapping.txt', 'text/plain')
 
 apks = glob.glob('app/build/outputs/apk/release/*.apk')
 apks = [a for a in apks if 'unsigned' not in a] or apks

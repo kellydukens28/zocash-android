@@ -75,13 +75,13 @@ jobs:
           set -o pipefail
           cd tools && python prepare.py 2>&1 | tee ../prep.log
 
-      - name: Konpile APK siyen
+      - name: Konpile APK ak AAB siyen
         id: build
         timeout-minutes: 20
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
+          gradle :app:assembleRelease :app:bundleRelease --no-daemon --console=plain 2>&1 | tee build.log
 
       - name: Voye APK la sou sèvè a
         id: upload

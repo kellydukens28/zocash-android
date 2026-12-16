@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Voye APK siyen an sou sèvè ZoCash la (oswa make build la echwe)."""
-import glob, os, sys
+import glob, os, sys, time
 import requests
 
 SERVER = os.environ['ZC_SERVER'].rstrip('/')
@@ -19,7 +19,7 @@ def summary():
         for i, l in enumerate(lines):
             t = l.strip()
             if (': error:' in t or t.startswith('e: ') or 'ERROR:' in t or 'Traceback' in t or t.startswith('SystemExit')
-                    or 'Preparasyon echwe' in t or 'Sèvè a' in t or 'HTTP ' in t and 'error' in t.lower()):
+                    or 'Preparasyon echwe' in t or 'Sèvè a' in t or ' erè ' in t or 'HTTP ' in t and 'error' in t.lower()):
                 keep.append(t)
             if t.startswith('* What went wrong'):
                 keep.extend(x.strip() for x in lines[i + 1:i + 8] if x.strip() and not x.startswith('* Try'))
@@ -93,18 +93,28 @@ if not apks:
     sys.exit(1)
 status('Ap voye APK la sou sèvè a')
 r = None
-for attempt in range(3):
+last_err = ''
+for attempt in range(5):
+    if attempt:
+        wait = 5 * attempt * attempt   # 5, 20, 45, 80 s: kite koneksyon an refè
+        print('apk nouvo eseye nan %d s (eseye %d/5)' % (wait, attempt + 1))
+        time.sleep(wait)
     try:
         with open(apks[0], 'rb') as f:
             r = requests.post(API, headers=H, data={'action': 'upload', 'build': BUILD, 'run_url': os.environ.get('RUN_URL', '')},
-                              files={'apk': ('app.apk', f, 'application/vnd.android.package-archive')}, timeout=(15, 180))
+                              files={'apk': ('app.apk', f, 'application/vnd.android.package-archive')}, timeout=(20, 300))
         print('apk', os.path.getsize(apks[0]), r.status_code, r.text[:300])
         if r.status_code == 200:
             break
+        last_err = 'HTTP %d %s' % (r.status_code, r.text[:160])
+        if r.status_code in (401, 403, 404, 409, 422):
+            break   # sèvè a reponn klè: pa bezwen eseye ankò
     except Exception as e:
-        print('apk erè', e)
+        r = None
+        last_err = '%s: %s' % (type(e).__name__, str(e)[:200])
+        print('apk erè', last_err)
 if r is None or r.status_code != 200:
-    raise SystemExit('Sèvè a pa resevwa APK la: ' + ('HTTP %d %s' % (r.status_code, r.text[:200]) if r is not None else 'pa gen repons (koneksyon koupe)'))
+    raise SystemExit('Sèvè a pa resevwa APK la (%s). APK ak AAB siyen yo sove sou GitHub: louvri paj run sa a, pati Artifacts.' % (last_err or 'pa gen repons'))
 
 aabs = glob.glob('app/build/outputs/bundle/release/*.aab')
 send_extra('aab', aabs[0] if aabs else None, 'application/octet-stream')

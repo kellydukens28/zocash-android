@@ -11,6 +11,7 @@ import android.net.Network;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -94,11 +95,33 @@ public class MainActivity extends Activity {
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
+    /**
+     * Splash screen la. Stil la soti nan admin (App Android > Aparans):
+     * 0 klasik (logo + non + tèks) · 1 logo sèlman · 2 degrade · 3 kat blan · 4 imaj plen ekran.
+     */
     private View buildSplash() {
+        int style = getResources().getInteger(R.integer.splash_style);
+        if (style == 4) {
+            FrameLayout f = new FrameLayout(this);
+            f.setBackgroundColor(getColor(R.color.splash_bg));
+            ImageView full = new ImageView(this);
+            full.setImageResource(R.drawable.splash_full);
+            full.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            f.addView(full, new FrameLayout.LayoutParams(-1, -1));
+            full.setAlpha(0f);
+            full.animate().alpha(1f).setDuration(450).start();
+            return f;
+        }
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER);
-        l.setBackgroundColor(getColor(R.color.splash_bg));
+        if (style == 2) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[]{ getColor(R.color.splash_bg), getColor(R.color.brand), getColor(R.color.notif_color) });
+            l.setBackground(g);
+        } else {
+            l.setBackgroundColor(getColor(R.color.splash_bg));
+        }
         // Pozisyon logo a (admin > App Android > Aparans): % pi wo pase mitan ekran an, ak gwosè logo a an dp
         int lift = Math.max(0, Math.min(40, getResources().getInteger(R.integer.splash_lift)));
         int size = Math.max(64, Math.min(240, getResources().getInteger(R.integer.splash_logo_dp)));
@@ -106,27 +129,45 @@ public class MainActivity extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.splash_logo);
         logo.setAdjustViewBounds(true);
-        l.addView(logo, new LinearLayout.LayoutParams(dp(size), dp(size)));
-        TextView name = new TextView(this);
-        name.setText(R.string.app_name);
-        name.setTextColor(getColor(R.color.splash_text));
-        name.setTextSize(26);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
-        name.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = dp(18);
-        l.addView(name, lp);
-        TextView tag = new TextView(this);
-        tag.setText(R.string.splash_text);
-        tag.setTextColor(getColor(R.color.splash_text));
-        tag.setAlpha(0.75f);
-        tag.setTextSize(14);
-        tag.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-2, -2);
-        lp2.topMargin = dp(6);
-        l.addView(tag, lp2);
-        logo.setScaleX(0.85f); logo.setScaleY(0.85f); logo.setAlpha(0f);
-        logo.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).start();
+        View top = logo;
+        if (style == 3) {
+            // Logo a nan yon kat blan won ak lonbraj
+            FrameLayout card = new FrameLayout(this);
+            GradientDrawable cb = new GradientDrawable();
+            cb.setColor(Color.WHITE);
+            cb.setCornerRadius(dp(size / 4 + 8));
+            card.setBackground(cb);
+            card.setElevation(dp(10));
+            int pad = dp(Math.max(14, size / 6));
+            card.setPadding(pad, pad, pad, pad);
+            card.addView(logo, new FrameLayout.LayoutParams(dp(size), dp(size)));
+            top = card;
+            l.addView(card, new LinearLayout.LayoutParams(-2, -2));
+        } else {
+            l.addView(logo, new LinearLayout.LayoutParams(dp(size), dp(size)));
+        }
+        if (style != 1) {
+            TextView name = new TextView(this);
+            name.setText(R.string.app_name);
+            name.setTextColor(getColor(R.color.splash_text));
+            name.setTextSize(26);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            name.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.topMargin = dp(18);
+            l.addView(name, lp);
+            TextView tag = new TextView(this);
+            tag.setText(R.string.splash_text);
+            tag.setTextColor(getColor(R.color.splash_text));
+            tag.setAlpha(0.75f);
+            tag.setTextSize(14);
+            tag.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(-2, -2);
+            lp2.topMargin = dp(6);
+            l.addView(tag, lp2);
+        }
+        top.setScaleX(0.85f); top.setScaleY(0.85f); top.setAlpha(0f);
+        top.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(600).start();
         return l;
     }
 

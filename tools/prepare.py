@@ -55,12 +55,17 @@ def main():
     xml = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>']
     for k in ['app_name', 'base_url', 'start_path', 'splash_text', 'channel_name', 'realtime_text', 'offline_text', 'retry']:
         xml.append('    <string name="%s">%s</string>' % (k, s(k)))
-    for k in ['splash_bg', 'splash_text', 'brand', 'notif_color']:
+    for k in ['splash_bg', 'splash_text', 'brand', 'notif_color', 'icon_bg']:
         key = 'splash_text_color' if k == 'splash_text' else k
         xml.append('    <color name="%s">%s</color>' % (k, c.get(key, '#073B35')))
     xml.append('    <integer name="splash_ms">%d</integer>' % int(c.get('splash_ms', 1500)))
     xml.append('    <integer name="splash_lift">%d</integer>' % max(0, min(40, int(c.get('splash_lift', 12)))))
     xml.append('    <integer name="splash_logo_dp">%d</integer>' % max(64, min(240, int(c.get('splash_logo_dp', 120)))))
+    styles = {'classic': 0, 'logo': 1, 'gradient': 2, 'card': 3, 'image': 4}
+    style = styles.get(str(c.get('splash_style', 'classic')), 0)
+    if style == 4 and not data.get('assets', {}).get('splash_image'):
+        style = 0  # pa gen imaj: retounen sou stil klasik la
+    xml.append('    <integer name="splash_style">%d</integer>' % style)
     xml.append('</resources>')
     with open(os.path.join(RES, 'values', 'config.xml'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(xml) + '\n')
@@ -74,10 +79,12 @@ def main():
     a = data.get('assets', {})
     icon = download(a['icon'], os.path.join(tmp, 'icon')) if a.get('icon') else None
     if icon:
-        icons.launcher(icon, RES, bg=c.get('icon_bg', '#FFFFFF'))
+        icons.launcher(icon, RES, bg=c.get('icon_bg', '#FFFFFF'), scale=max(40, min(100, int(c.get('icon_logo', 70)))))
     sp = download(a['splash'], os.path.join(tmp, 'splash')) if a.get('splash') else icon
     if sp:
         icons.splash(sp, RES)
+    if a.get('splash_image'):
+        icons.splash_full(download(a['splash_image'], os.path.join(tmp, 'splash_full')), RES)
     if a.get('notif'):
         icons.notification(download(a['notif'], os.path.join(tmp, 'notif')), RES)
 

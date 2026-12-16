@@ -53,35 +53,59 @@ if len(sys.argv) > 1 and sys.argv[1] == 'fail':
         print('status error', e)
     sys.exit(0)
 
+def status(msg):
+    try:
+        requests.post(API, headers=H, data={'action': 'status', 'build': BUILD, 'status': 'running', 'message': msg}, timeout=(10, 20))
+    except Exception as e:
+        print('status error', e)
+
+
 def send_extra(kind, path, mime):
-    """Voye AAB la oswa mapping.txt la anvan APK la (APK la fèmen build la)."""
+    """Voye AAB la oswa mapping la APRE APK la. Si sa pa pase, build la rete bon (APK a deja sou sèvè a)."""
     if not path or not os.path.exists(path):
         print('%s: pa jwenn fichye a' % kind)
-        return
-    for attempt in range(3):
+        return False
+    name = os.path.basename(path)
+    data = open(path, 'rb').read()
+    if kind == 'mapping':
+        # Konprese mapping lan: pi piti, epi pare-feu (ModSecurity) pa analize tèks la
+        import gzip
+        data = gzip.compress(data, 9)
+        name += '.gz'
+        mime = 'application/gzip'
+    for attempt in range(2):
         try:
-            with open(path, 'rb') as f:
-                r = requests.post(API, headers=H, data={'action': 'artifact', 'kind': kind, 'build': BUILD},
-                                  files={'file': (os.path.basename(path), f, mime)}, timeout=300)
-            print(kind, r.status_code, r.text[:200])
+            r = requests.post(API, headers=H, data={'action': 'artifact', 'kind': kind, 'build': BUILD},
+                              files={'file': (name, data, mime)}, timeout=(15, 120))
+            print(kind, len(data), r.status_code, r.text[:200])
             if r.status_code == 200:
-                return
+                return True
         except Exception as e:
             print(kind, 'erè', e)
-    print('::warning title=ZoCash build::%s pa t ka voye sou sèvè a' % kind)
+    print('::warning title=ZoCash build::%s pa t ka voye sou sèvè a (APK a pare kanmenm)' % kind)
+    return False
 
-
-aabs = glob.glob('app/build/outputs/bundle/release/*.aab')
-send_extra('aab', aabs[0] if aabs else None, 'application/octet-stream')
-send_extra('mapping', 'app/build/outputs/mapping/release/mapping.txt', 'text/plain')
 
 apks = glob.glob('app/build/outputs/apk/release/*.apk')
 apks = [a for a in apks if 'unsigned' not in a] or apks
 if not apks:
     requests.post(API, headers=H, data={'action': 'status', 'build': BUILD, 'status': 'failed', 'message': 'Pa jwenn APK la apre build la.'}, timeout=30)
     sys.exit(1)
-with open(apks[0], 'rb') as f:
-    r = requests.post(API, headers=H, data={'action': 'upload', 'build': BUILD, 'run_url': os.environ.get('RUN_URL', '')},
-                      files={'apk': ('app.apk', f, 'application/vnd.android.package-archive')}, timeout=300)
-print(r.status_code, r.text[:300])
-r.raise_for_status()
+status('Ap voye APK la sou sèvè a')
+r = None
+for attempt in range(3):
+    try:
+        with open(apks[0], 'rb') as f:
+            r = requests.post(API, headers=H, data={'action': 'upload', 'build': BUILD, 'run_url': os.environ.get('RUN_URL', '')},
+                              files={'apk': ('app.apk', f, 'application/vnd.android.package-archive')}, timeout=(15, 180))
+        print('apk', os.path.getsize(apks[0]), r.status_code, r.text[:300])
+        if r.status_code == 200:
+            break
+    except Exception as e:
+        print('apk erè', e)
+if r is None or r.status_code != 200:
+    raise SystemExit('Sèvè a pa resevwa APK la: ' + ('HTTP %d %s' % (r.status_code, r.text[:200]) if r is not None else 'pa gen repons (koneksyon koupe)'))
+
+aabs = glob.glob('app/build/outputs/bundle/release/*.aab')
+send_extra('aab', aabs[0] if aabs else None, 'application/octet-stream')
+send_extra('mapping', 'app/build/outputs/mapping/release/mapping.txt', 'text/plain')

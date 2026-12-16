@@ -28,7 +28,7 @@ def summary():
         if keep:
             out.append('[%s] ' % name + ' | '.join(dict.fromkeys(keep))[:900])
     names = {'mask': 'Kache token', 'checkout': 'Telechaje kòd la', 'java': 'Enstale Java 17', 'python': 'Enstale Python',
-             'sdkcheck': 'Tcheke Android SDK', 'sdk': 'Enstale Android SDK', 'gradle': 'Enstale Gradle 8.7',
+             'sdkcheck': 'Tcheke Android SDK', 'sdk': 'Enstale Android SDK', 'gradle': 'Enstale Gradle 8.11.1',
              'prepare': 'Prepare resous (koneksyon ak sèvè a)', 'build': 'Konpile APK ak AAB', 'upload': 'Voye APK sou sèvè a'}
     try:
         import json
@@ -113,9 +113,12 @@ for attempt in range(5):
         r = None
         last_err = '%s: %s' % (type(e).__name__, str(e)[:200])
         print('apk erè', last_err)
-if r is None or r.status_code != 200:
-    raise SystemExit('Sèvè a pa resevwa APK la (%s). APK ak AAB siyen yo sove sou GitHub: louvri paj run sa a, pati Artifacts.' % (last_err or 'pa gen repons'))
+apk_ok = r is not None and r.status_code == 200
 
+# AAB (Google Play) ak mapping: yo voye MENM SI APK la pa t pase (se AAB a Play mande).
 aabs = glob.glob('app/build/outputs/bundle/release/*.aab')
 send_extra('aab', aabs[0] if aabs else None, 'application/octet-stream')
 send_extra('mapping', 'app/build/outputs/mapping/release/mapping.txt', 'text/plain')
+
+if not apk_ok:
+    raise SystemExit('Sèvè a pa resevwa APK la (%s). AAB la voye apa (admin → bouton AAB) epi li sove sou GitHub tou: paj run la, pati Artifacts.' % (last_err or 'pa gen repons'))

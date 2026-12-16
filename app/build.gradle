@@ -7,11 +7,11 @@ if (infoFile.exists()) infoFile.withInputStream { info.load(it) }
 
 android {
     namespace 'net.zocash.app'
-    compileSdk 34
+    compileSdk 36
     defaultConfig {
         applicationId info.getProperty('applicationId', 'net.zocash.app')
         minSdk 24
-        targetSdk 34
+        targetSdk 36
         versionCode Integer.parseInt(info.getProperty('versionCode', '1'))
         versionName info.getProperty('versionName', '1.0.0')
     }

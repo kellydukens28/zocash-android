@@ -61,11 +61,22 @@ jobs:
         if: steps.sdkcheck.outputs.has != '1'
         uses: android-actions/setup-android@v3
 
-      - name: Enstale Gradle 8.7
+      - name: Platfòm Android 36 (target API 36 pou Play)
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SM" ] || SM="$(command -v sdkmanager || true)"
+          if [ -n "$SM" ]; then
+            yes | "$SM" --licenses >/dev/null 2>&1 || true
+            "$SM" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -3 || true
+          fi
+
+      - name: Enstale Gradle 8.11.1
         id: gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.11.1"
 
       - name: Prepare resous ak kle siyati
         id: prepare

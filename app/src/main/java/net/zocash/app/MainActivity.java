@@ -76,6 +76,17 @@ public class MainActivity extends Activity {
         splash = buildSplash();
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // Android 15+ (targetSdk 35/36) fòse edge-to-edge: kite espas pou barè sistèm yo ak klavye a.
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets i = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout()
+                        | android.view.WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            });
+        }
 
         setupWeb();
         String start = Api.base(this) + getString(R.string.start_path);

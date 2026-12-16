@@ -6,7 +6,7 @@ ZoCash — prepare build APK la apati admin lan.
 3. Prepare kle siyati a (keystore). Si pa gen youn, li kreye l epi li voye l sou sèvè a pou sove l.
 Varyab anviwònman: ZC_SERVER, ZC_BUILD_TOKEN, ZC_BUILD_ID
 """
-import base64, json, os, secrets, subprocess, sys
+import base64, json, os, secrets, subprocess, sys, time
 from xml.sax.saxutils import escape
 import requests
 import icons
@@ -20,15 +20,34 @@ H = {'X-Build-Token': TOKEN, 'User-Agent': 'Mozilla/5.0 (ZoCashBuilder; GitHub A
 API = SERVER + '/api/app/build.php'
 
 
+def req(method, url, tries=6, **kw):
+    """Rekèt HTTP ak plizyè esè (sèvè pataje a ka lan oswa koupe koneksyon an pou GitHub)."""
+    kw.setdefault('headers', H)
+    kw['timeout'] = (20, 120)
+    last = None
+    for i in range(tries):
+        try:
+            r = requests.request(method, url, **kw)
+            if r.status_code in (502, 503, 504, 520, 522, 524) and i < tries - 1:
+                last = 'HTTP %d' % r.status_code
+            else:
+                return r
+        except requests.RequestException as e:
+            last = '%s: %s' % (type(e).__name__, str(e)[:150])
+        print('esè %d/%d echwe (%s), m ap reeseye...' % (i + 1, tries, last), flush=True)
+        time.sleep(min(5 * (i + 1) ** 2, 60))
+    raise SystemExit('Pa ka rive sou %s apre %d esè (%s). Verifye ke sèvè a/pare-feu a pa bloke GitHub.' % (url.split('?')[0], tries, last))
+
+
 def status(st, msg=''):
     try:
-        requests.post(API, headers=H, data={'action': 'status', 'build': BUILD, 'status': st, 'message': msg[-1500:]}, timeout=30)
+        req('POST', API, tries=2, data={'action': 'status', 'build': BUILD, 'status': st, 'message': msg[-1500:]})
     except Exception as e:
         print('status error', e)
 
 
 def download(url, dest):
-    r = requests.get(url, headers=H, timeout=60)
+    r = req('GET', url)
     if r.status_code != 200:
         raise SystemExit('Pa ka telechaje imaj %s (HTTP %d)' % (url, r.status_code))
     with open(dest, 'wb') as f:
@@ -38,7 +57,7 @@ def download(url, dest):
 
 def main():
     status('running', 'Preparasyon resous yo')
-    r = requests.get(API, headers=H, params={'action': 'config', 'build': BUILD}, timeout=60)
+    r = req('GET', API, params={'action': 'config', 'build': BUILD})
     if r.status_code != 200:
         raise SystemExit('Sèvè a reponn HTTP %d pou %s: %s' % (r.status_code, API, r.text[:300]))
     try:
@@ -102,8 +121,8 @@ def main():
         subprocess.check_call(['keytool', '-genkeypair', '-v', '-keystore', ks_path, '-alias', alias, '-keyalg', 'RSA', '-keysize', '2048',
                                '-validity', '10000', '-storepass', sp_, '-keypass', kp, '-dname', dname, '-storetype', 'PKCS12'])
         with open(ks_path, 'rb') as f:
-            up = requests.post(API, headers=H, data={'action': 'keystore', 'build': BUILD, 'alias': alias, 'store_pass': sp_, 'key_pass': kp,
-                                                      'b64': base64.b64encode(f.read()).decode()}, timeout=60)
+            up = req('POST', API, data={'action': 'keystore', 'build': BUILD, 'alias': alias, 'store_pass': sp_, 'key_pass': kp,
+                                                      'b64': base64.b64encode(f.read()).decode()})
         print('keystore saved on server:', up.status_code)
         if up.status_code != 200:
             raise SystemExit('Sèvè a pa sove kle siyati a (HTTP %d): %s' % (up.status_code, up.text[:200]))

@@ -395,11 +395,13 @@ public class MainActivity extends Activity {
         pausedAt = 0L;
         // Lè app la louvri, nou tcheke notifikasyon yo tousuit.
         new Thread(new Runnable() { @Override public void run() { Api.poll(getApplicationContext()); } }).start();
+        RealtimeService.sync(this);
     }
 
     @Override
     protected void onPause() {
         pausedAt = SystemClock.elapsedRealtime();
+        RealtimeService.stop();
         web.onPause();
         CookieManager.getInstance().flush();
         super.onPause();
